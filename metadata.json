@@ -1,0 +1,8 @@
+{
+  "name": "EcoLink – Connecting Waste to Resources",
+  "description": "B2B circular-economy marketplace and reverse-logistics platform for India connecting small-scale waste generators, recycling plants, and logistics providers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

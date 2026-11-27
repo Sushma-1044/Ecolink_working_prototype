@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and PII-isolated workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "activeOrgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Registered Indian industrial waste generator, processing plant, or logistics provider.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["generator", "converter", "logistics"] },
+        "cluster": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "acceptedMaterials": { "type": "array", "description": "Max 10 material categories" },
+        "fleetVehicles": { "type": "array", "description": "Max 10 vehicle descriptors" },
+        "walletBalanceInr": { "type": "number" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "role", "cluster", "city", "state", "lat", "lng", "acceptedMaterials", "fleetVehicles", "walletBalanceInr", "verified", "createdAt", "updatedAt"]
+    },
+    "WasteListing": {
+      "title": "WasteListing",
+      "description": "Industrial waste stream posted by a generator for circular conversion.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generatorOrgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generatorName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Organic/Food Sludge",
+            "Metal Scrap",
+            "HDPE/PP Plastic Offcuts",
+            "Textile Cotton Waste",
+            "Fly Ash",
+            "Wood Sawdust",
+            "Used Industrial Oil"
+          ]
+        },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "enum": ["Metric Tons", "Quintals", "Kilograms", "Liters"] },
+        "tonsEquivalent": { "type": "number" },
+        "askingPricePerUnitInr": { "type": "number" },
+        "locationCluster": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "purityNotes": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "pickupWindow": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "status": {
+          "type": "string",
+          "enum": ["Listed", "Matched", "Transport Assigned", "In Transit", "Processed & Settled"]
+        },
+        "acceptedOfferId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "generatorOrgId", "generatorName", "category", "title", "quantity", "unit", "tonsEquivalent", "askingPricePerUnitInr", "locationCluster", "city", "lat", "lng", "purityNotes", "pickupWindow", "status", "isPublic", "createdAt", "updatedAt"]
+    },
+    "PlantOffer": {
+      "title": "PlantOffer",
+      "description": "Procurement bid submitted by a recycling or processing plant for a waste listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "converterOrgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "converterName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "converterCluster": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "converterLat": { "type": "number" },
+        "converterLng": { "type": "number" },
+        "offerPricePerTonInr": { "type": "number" },
+        "estimatedFreightInr": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "totalMaterialCostInr": { "type": "number" },
+        "endProduct": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["Pending", "Accepted", "Declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "listingId", "converterOrgId", "converterName", "converterCluster", "converterLat", "converterLng", "offerPricePerTonInr", "estimatedFreightInr", "distanceKm", "totalMaterialCostInr", "endProduct", "status", "createdAt", "updatedAt"]
+    },
+    "TransportJob": {
+      "title": "TransportJob",
+      "description": "Reverse-logistics freight job moving matched waste from generator to converter plant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "offerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generatorOrgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generatorName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "converterOrgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "converterName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "logisticsOrgId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "logisticsName": { "type": "string", "maxLength": 160 },
+        "pickupLocation": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "pickupLat": { "type": "number" },
+        "pickupLng": { "type": "number" },
+        "dropoffFacility": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "dropoffLat": { "type": "number" },
+        "dropoffLng": { "type": "number" },
+        "cargoType": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "weightTons": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "suggestedFreightInr": { "type": "number" },
+        "vehicleDetails": { "type": "string", "maxLength": 160 },
+        "scheduledPickupIso": { "type": "string", "maxLength": 64 },
+        "calendarEventId": { "type": "string", "maxLength": 160 },
+        "status": {
+          "type": "string",
+          "enum": ["Awaiting Transport", "Pickup Scheduled", "In Transit", "Delivered to Plant"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "listingId", "offerId", "generatorOrgId", "generatorName", "converterOrgId", "converterName", "pickupLocation", "pickupLat", "pickupLng", "dropoffFacility", "dropoffLat", "dropoffLng", "cargoType", "weightTons", "distanceKm", "suggestedFreightInr", "status", "createdAt", "updatedAt"]
+    },
+    "SettlementTransaction": {
+      "title": "SettlementTransaction",
+      "description": "Immutable financial settlement ledger record created upon delivery to processing plant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shipmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generatorOrgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generatorName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "converterOrgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "converterName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "logisticsOrgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "logisticsName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "materialGrossInr": { "type": "number" },
+        "freightFeeInr": { "type": "number" },
+        "platformFeeInr": { "type": "number" },
+        "generatorNetInr": { "type": "number" },
+        "co2SavedKg": { "type": "number" },
+        "tonsDiverted": { "type": "number" },
+        "settledAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "shipmentId", "listingId", "generatorOrgId", "generatorName", "converterOrgId", "converterName", "logisticsOrgId", "logisticsName", "materialGrossInr", "freightFeeInr", "platformFeeInr", "generatorNetInr", "co2SavedKg", "tonsDiverted", "settledAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and private email PII isolated to the owning user."
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Organizations registered in the user's EcoLink workspace."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/WasteListing" },
+      "description": "Industrial waste stream listings across India."
+    },
+    "/offers/{offerId}": {
+      "schema": { "$ref": "#/entities/PlantOffer" },
+      "description": "Purchase offers submitted by processing plants on waste listings."
+    },
+    "/shipments/{shipmentId}": {
+      "schema": { "$ref": "#/entities/TransportJob" },
+      "description": "Logistics freight jobs and active transit shipments."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/SettlementTransaction" },
+      "description": "Settled circular-economy financial ledger entries."
+    }
+  }
+}

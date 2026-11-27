@@ -1,0 +1,373 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'sushmasrikonatala1044@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 100));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'activeOrgId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('activeOrgId' in data) || isValidOptionalId(data.activeOrgId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'name', 'role', 'cluster', 'city', 'state',
+          'lat', 'lng', 'acceptedMaterials', 'fleetVehicles', 'walletBalanceInr',
+          'verified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'role', 'cluster', 'city', 'state',
+          'lat', 'lng', 'acceptedMaterials', 'fleetVehicles', 'walletBalanceInr',
+          'verified', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.role in ['generator', 'converter', 'logistics']
+        && data.cluster is string && data.cluster.size() >= 2 && data.cluster.size() <= 160
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 100
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 100
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && isValidStringArray(data.acceptedMaterials, 10)
+        && isValidStringArray(data.fleetVehicles, 10)
+        && data.walletBalanceInr is number && data.walletBalanceInr >= 0
+        && data.verified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWasteListing(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'generatorOrgId', 'generatorName', 'category', 'title',
+          'quantity', 'unit', 'tonsEquivalent', 'askingPricePerUnitInr',
+          'locationCluster', 'city', 'lat', 'lng', 'purityNotes', 'pickupWindow',
+          'status', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'generatorOrgId', 'generatorName', 'category', 'title',
+          'quantity', 'unit', 'tonsEquivalent', 'askingPricePerUnitInr',
+          'locationCluster', 'city', 'lat', 'lng', 'purityNotes', 'pickupWindow',
+          'status', 'acceptedOfferId', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.generatorOrgId)
+        && data.generatorName is string && data.generatorName.size() >= 2 && data.generatorName.size() <= 160
+        && data.category in [
+          'Organic/Food Sludge', 'Metal Scrap', 'HDPE/PP Plastic Offcuts',
+          'Textile Cotton Waste', 'Fly Ash', 'Wood Sawdust', 'Used Industrial Oil'
+        ]
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.quantity is number && data.quantity > 0
+        && data.unit in ['Metric Tons', 'Quintals', 'Kilograms', 'Liters']
+        && data.tonsEquivalent is number && data.tonsEquivalent > 0
+        && data.askingPricePerUnitInr is number && data.askingPricePerUnitInr >= 0
+        && data.locationCluster is string && data.locationCluster.size() >= 2 && data.locationCluster.size() <= 160
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 100
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.purityNotes is string && data.purityNotes.size() >= 2 && data.purityNotes.size() <= 500
+        && data.pickupWindow is string && data.pickupWindow.size() >= 2 && data.pickupWindow.size() <= 120
+        && data.status in ['Listed', 'Matched', 'Transport Assigned', 'In Transit', 'Processed & Settled']
+        && (!('acceptedOfferId' in data) || isValidOptionalId(data.acceptedOfferId))
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlantOffer(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'listingId', 'converterOrgId', 'converterName',
+          'converterCluster', 'converterLat', 'converterLng', 'offerPricePerTonInr',
+          'estimatedFreightInr', 'distanceKm', 'totalMaterialCostInr', 'endProduct',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'listingId', 'converterOrgId', 'converterName',
+          'converterCluster', 'converterLat', 'converterLng', 'offerPricePerTonInr',
+          'estimatedFreightInr', 'distanceKm', 'totalMaterialCostInr', 'endProduct',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.listingId)
+        && isValidId(data.converterOrgId)
+        && data.converterName is string && data.converterName.size() >= 2 && data.converterName.size() <= 160
+        && data.converterCluster is string && data.converterCluster.size() >= 2 && data.converterCluster.size() <= 160
+        && data.converterLat is number && data.converterLat >= -90 && data.converterLat <= 90
+        && data.converterLng is number && data.converterLng >= -180 && data.converterLng <= 180
+        && data.offerPricePerTonInr is number && data.offerPricePerTonInr >= 0
+        && data.estimatedFreightInr is number && data.estimatedFreightInr >= 0
+        && data.distanceKm is number && data.distanceKm >= 0
+        && data.totalMaterialCostInr is number && data.totalMaterialCostInr >= 0
+        && data.endProduct is string && data.endProduct.size() >= 2 && data.endProduct.size() <= 160
+        && data.status in ['Pending', 'Accepted', 'Declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransportJob(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'listingId', 'offerId', 'generatorOrgId', 'generatorName',
+          'converterOrgId', 'converterName', 'pickupLocation', 'pickupLat', 'pickupLng',
+          'dropoffFacility', 'dropoffLat', 'dropoffLng', 'cargoType', 'weightTons',
+          'distanceKm', 'suggestedFreightInr', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'listingId', 'offerId', 'generatorOrgId', 'generatorName',
+          'converterOrgId', 'converterName', 'logisticsOrgId', 'logisticsName',
+          'pickupLocation', 'pickupLat', 'pickupLng', 'dropoffFacility', 'dropoffLat',
+          'dropoffLng', 'cargoType', 'weightTons', 'distanceKm', 'suggestedFreightInr',
+          'vehicleDetails', 'scheduledPickupIso', 'calendarEventId', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.listingId)
+        && isValidId(data.offerId)
+        && isValidId(data.generatorOrgId)
+        && data.generatorName is string && data.generatorName.size() >= 2 && data.generatorName.size() <= 160
+        && isValidId(data.converterOrgId)
+        && data.converterName is string && data.converterName.size() >= 2 && data.converterName.size() <= 160
+        && (!('logisticsOrgId' in data) || isValidOptionalId(data.logisticsOrgId))
+        && (!('logisticsName' in data) || (data.logisticsName is string && data.logisticsName.size() <= 160))
+        && data.pickupLocation is string && data.pickupLocation.size() >= 2 && data.pickupLocation.size() <= 160
+        && data.pickupLat is number && data.pickupLat >= -90 && data.pickupLat <= 90
+        && data.pickupLng is number && data.pickupLng >= -180 && data.pickupLng <= 180
+        && data.dropoffFacility is string && data.dropoffFacility.size() >= 2 && data.dropoffFacility.size() <= 160
+        && data.dropoffLat is number && data.dropoffLat >= -90 && data.dropoffLat <= 90
+        && data.dropoffLng is number && data.dropoffLng >= -180 && data.dropoffLng <= 180
+        && data.cargoType is string && data.cargoType.size() >= 2 && data.cargoType.size() <= 160
+        && data.weightTons is number && data.weightTons > 0
+        && data.distanceKm is number && data.distanceKm >= 0
+        && data.suggestedFreightInr is number && data.suggestedFreightInr >= 0
+        && (!('vehicleDetails' in data) || (data.vehicleDetails is string && data.vehicleDetails.size() <= 160))
+        && (!('scheduledPickupIso' in data) || (data.scheduledPickupIso is string && data.scheduledPickupIso.size() <= 64))
+        && (!('calendarEventId' in data) || (data.calendarEventId is string && data.calendarEventId.size() <= 160))
+        && data.status in ['Awaiting Transport', 'Pickup Scheduled', 'In Transit', 'Delivered to Plant']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSettlementTransaction(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'shipmentId', 'listingId', 'generatorOrgId', 'generatorName',
+          'converterOrgId', 'converterName', 'logisticsOrgId', 'logisticsName',
+          'materialGrossInr', 'freightFeeInr', 'platformFeeInr', 'generatorNetInr',
+          'co2SavedKg', 'tonsDiverted', 'settledAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'shipmentId', 'listingId', 'generatorOrgId', 'generatorName',
+          'converterOrgId', 'converterName', 'logisticsOrgId', 'logisticsName',
+          'materialGrossInr', 'freightFeeInr', 'platformFeeInr', 'generatorNetInr',
+          'co2SavedKg', 'tonsDiverted', 'settledAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.shipmentId)
+        && isValidId(data.listingId)
+        && isValidId(data.generatorOrgId)
+        && data.generatorName is string && data.generatorName.size() >= 2 && data.generatorName.size() <= 160
+        && isValidId(data.converterOrgId)
+        && data.converterName is string && data.converterName.size() >= 2 && data.converterName.size() <= 160
+        && isValidId(data.logisticsOrgId)
+        && data.logisticsName is string && data.logisticsName.size() >= 2 && data.logisticsName.size() <= 160
+        && data.materialGrossInr is number && data.materialGrossInr >= 0
+        && data.freightFeeInr is number && data.freightFeeInr >= 0
+        && data.platformFeeInr is number && data.platformFeeInr >= 0
+        && data.generatorNetInr is number && data.generatorNetInr >= 0
+        && data.co2SavedKg is number && data.co2SavedKg >= 0
+        && data.tonsDiverted is number && data.tonsDiverted > 0
+        && data.settledAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isSignedIn()
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeOrgId', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && (isOwner(existing().ownerUid) || isAdmin());
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(orgId) && isSignedIn()
+        && isValidOrganization(incoming())
+        && incoming().id == orgId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orgId) && isSignedIn()
+        && isValidOrganization(incoming())
+        && (isOwner(existing().ownerUid) || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['walletBalanceInr', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cluster', 'city', 'state', 'acceptedMaterials', 'fleetVehicles', 'updatedAt'])
+        );
+      allow delete: if isValidId(orgId) && (isOwner(existing().ownerUid) || isAdmin());
+    }
+
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && isSignedIn() && (existing().ownerUid == request.auth.uid || existing().isPublic == true || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || existing().isPublic == true);
+      allow create: if isValidId(listingId) && isSignedIn()
+        && isValidWasteListing(incoming())
+        && incoming().id == listingId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(listingId) && isSignedIn()
+        && isValidWasteListing(incoming())
+        && (isOwner(existing().ownerUid) || isAdmin())
+        && (isAdmin() || existing().status != 'Processed & Settled')
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().generatorOrgId == existing().generatorOrgId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status in ['Matched', 'Transport Assigned', 'In Transit', 'Processed & Settled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedOfferId', 'updatedAt'])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'quantity', 'askingPricePerUnitInr', 'purityNotes', 'pickupWindow', 'updatedAt'])
+        );
+      allow delete: if isValidId(listingId) && (isOwner(existing().ownerUid) || isAdmin());
+    }
+
+    match /offers/{offerId} {
+      allow get: if isValidId(offerId) && (isOwner(existing().ownerUid) || isAdmin());
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(offerId) && isSignedIn()
+        && isValidPlantOffer(incoming())
+        && incoming().id == offerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/listings/$(incoming().listingId));
+      allow update: if isValidId(offerId) && isSignedIn()
+        && isValidPlantOffer(incoming())
+        && (isOwner(existing().ownerUid) || isAdmin())
+        && (isAdmin() || existing().status == 'Pending')
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().listingId == existing().listingId
+        && incoming().converterOrgId == existing().converterOrgId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status in ['Accepted', 'Declined']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(offerId) && (isOwner(existing().ownerUid) || isAdmin());
+    }
+
+    match /shipments/{shipmentId} {
+      allow get: if isValidId(shipmentId) && (isOwner(existing().ownerUid) || isAdmin());
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(shipmentId) && isSignedIn()
+        && isValidTransportJob(incoming())
+        && incoming().id == shipmentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/listings/$(incoming().listingId));
+      allow update: if isValidId(shipmentId) && isSignedIn()
+        && isValidTransportJob(incoming())
+        && (isOwner(existing().ownerUid) || isAdmin())
+        && (isAdmin() || existing().status != 'Delivered to Plant')
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().listingId == existing().listingId
+        && incoming().offerId == existing().offerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['logisticsOrgId', 'logisticsName', 'vehicleDetails', 'status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['scheduledPickupIso', 'calendarEventId', 'updatedAt'])
+        );
+      allow delete: if isValidId(shipmentId) && (isOwner(existing().ownerUid) || isAdmin());
+    }
+
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && (isOwner(existing().ownerUid) || isAdmin());
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(txId) && isSignedIn()
+        && isValidSettlementTransaction(incoming())
+        && incoming().id == txId
+        && incoming().settledAt == request.time
+        && existsAfter(/databases/$(database)/documents/shipments/$(incoming().shipmentId));
+      allow update: if false;
+      allow delete: if isValidId(txId) && (isOwner(existing().ownerUid) || isAdmin());
+    }
+  }
+}
